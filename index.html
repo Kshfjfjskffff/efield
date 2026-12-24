@@ -17,7 +17,7 @@ h1{font-size:17px;margin:0}
 #logo{height:44px;flex:none}
 h2{font-size:14px;margin:18px 0 6px;padding-top:12px;border-top:1px solid #d5dbe1}
 button,select,input[type=number]{font:inherit;border:1px solid #b8c1ca;background:#fff;border-radius:4px;padding:4px 9px;color:inherit}
-button{cursor:pointer}button:hover{background:#eaf0f6}
+button{cursor:pointer}button:hover{background:#eaf0f6}button:disabled{opacity:.5;cursor:default;background:#fff}
 button.on{background:#1d4e89;border-color:#1d4e89;color:#fff}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e08a00;outline-offset:1px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
@@ -25,6 +25,7 @@ label{display:inline-flex;align-items:center;gap:5px}
 .sl{display:grid;grid-template-columns:76px 1fr 34px;gap:8px;align-items:center;margin:4px 0}
 .sl input{width:100%}
 input[type=number]{width:76px}
+#srow{gap:6px}#srow input{width:78px;padding:4px 6px}
 #msg{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#a61b1b;color:#fff;padding:6px 14px;border-radius:4px;display:none;max-width:90%}
 #read{position:absolute;left:12px;bottom:10px;background:rgba(255,255,255,.9);border:1px solid #d5dbe1;border-radius:4px;padding:3px 10px;font-variant-numeric:tabular-nums;pointer-events:none;min-height:30px}
 .dim{color:#52606d;font-size:13px}
@@ -44,12 +45,14 @@ summary{cursor:pointer}
 <button data-t="sel" title="快捷鍵 1">選取</button><button data-t="pen" title="快捷鍵 2">徒手畫</button><button data-t="cir" title="快捷鍵 3">圓形</button><button data-t="rect" title="快捷鍵 4">矩形</button><button data-t="pt" title="快捷鍵 5">點電荷</button><button id="plates">加平行板</button>
 </div>
 <div class="row"><select id="preset" aria-label="載入範例"><option value="">載入範例…</option></select><button id="undo">復原</button><button id="clear">全部清除</button></div>
-<div class="row"><label><input type="checkbox" id="auto" checked>自動計算</label><button id="go" title="快捷鍵 C" hidden>計算</button><span id="cst" class="dim"></span></div>
+<div class="row"><label><input type="checkbox" id="gd">網格</label><label><input type="checkbox" id="stk">吸附</label><label>間距 <input type="number" id="gs" value="0.5" min="0" max="10" step="0.1" style="width:64px"></label><span class="dim">格</span></div>
+<div class="row"><label><input type="checkbox" id="auto" checked>自動計算</label><button id="go" title="快捷鍵 C">計算</button><span id="cst" class="dim"></span></div>
 <div id="tip" class="dim"></div>
 <h2>選取的物件</h2>
 <div id="none" class="dim">尚未選取</div>
 <div id="prop" hidden>
-<div class="row"><b id="pname"></b></div>
+<div class="row"><div><b id="pname"></b> <span id="sname" class="dim"></span></div></div>
+<div class="row" id="srow"><label><span id="swl"></span><input type="number" id="sw" min="0" max="100" step="0.1"></label><label id="shl">高<input type="number" id="sh" min="0" max="100" step="0.1"></label><span class="dim">格</span></div>
 <div class="row" id="mrow"><label><input type="radio" name="m" value="Q">指定電荷</label><label><input type="radio" name="m" value="V">指定電位</label><label><input type="radio" name="m" value="G">接地</label></div>
 <div class="row" id="valrow"><input type="range" id="vr" min="-5" max="5" step="0.1" style="flex:1" aria-label="數值"><input type="number" id="vn" step="0.1" aria-label="數值"></div>
 <div class="row" id="hrow"><label><input type="checkbox" id="hollow">改成空心薄殼</label></div>
@@ -59,7 +62,7 @@ summary{cursor:pointer}
 <div class="row"><button id="dup">複製一份</button><button id="del">刪除導體</button></div>
 </div>
 <h2>顯示</h2>
-<div class="row"><label><input type="checkbox" id="sE" checked>電場線</label><label><input type="checkbox" id="sV" checked>等位線</label><label><input type="checkbox" id="sB" checked>電位底色</label><label><input type="checkbox" id="sS" checked>電荷密度著色</label><label><input type="checkbox" id="sP" checked>＋－ 記號</label><label><input type="checkbox" id="sQ" checked>總電荷</label></div>
+<div class="row"><label><input type="checkbox" id="sE" checked>電場線</label><label><input type="checkbox" id="sV" checked>等位線</label><label><input type="checkbox" id="sB" checked>電位底色</label><label><input type="checkbox" id="sS" checked>電荷密度著色</label><label><input type="checkbox" id="sP" checked>＋－ 記號</label><label><input type="checkbox" id="sQ" checked>總電荷</label><label><input type="checkbox" id="sU" checked>導體電位</label></div>
 <div class="sl"><span>電場線數</span><input type="range" id="nE" min="6" max="100" step="2" value="36"><span id="nEt"></span></div>
 <div class="sl"><span>等位線數</span><input type="range" id="nV" min="4" max="50" value="18"><span id="nVt"></span></div>
 <div id="info" class="dim"></div>
@@ -68,12 +71,15 @@ summary{cursor:pointer}
 <h3>選取與修改</h3>
 <ul>
 <li>用「選取」工具點導體、洞或點電荷，再拖動就能移動。拖動外側的導體時，洞裡或薄殼裡的東西會跟著走。</li>
-<li>選取導體後會出現控制點，拖動控制點可以改形狀，按住 Alt 再點則會刪除。</li>
-<li>在控制點上按兩下，可以切換尖角與圓滑，在邊線上按兩下則會新增控制點。</li>
+<li>選取圓形或矩形後，拖動控制點只會改變大小，不會變形。徒手畫的不規則形則可以把控制點拖到任何位置。</li>
+<li>面板上可以直接輸入尺寸，單位是格。圓形輸入半徑，矩形輸入寬和高，不規則形會等比例縮放。</li>
+<li>在不規則形的控制點上按兩下，可以切換尖角與圓滑，在邊線上按兩下會新增控制點，按住 Alt 再點控制點則會刪除。</li>
 <li>按 Delete 刪除選取的物件，按 Ctrl＋Z 復原。</li>
 </ul>
 <h3>縮放與平移</h3>
 <ul><li>用右上角的「＋」「－」或滑鼠滾輪縮放，拖動空白處平移。</li></ul>
+<h3>網格與吸附</h3>
+<p>「網格」會在圖上顯示格線，匯出 SVG 時也會一起輸出。「吸附」會讓圓形、矩形、點電荷和不規則形的控制點對齊網格，徒手畫的筆跡不受影響。移動圓形和不規則形時對齊的是中心，移動矩形時對齊的是左下角。</p>
 <h3>挖洞與點電荷</h3>
 <ul>
 <li>在實心導體裡面畫一圈就會挖出洞，徒手、圓形、矩形都可以，洞裡還能再畫帶電的導體。</li>
@@ -85,12 +91,13 @@ summary{cursor:pointer}
 <li>「斷開」會保留每個導體當下的電荷，之後再移動也不會改變。</li>
 </ul>
 <h3>自動計算</h3>
-<p>關掉後，移動物件或改數值時只會更新形狀，按「計算」或 C 鍵才會算出場線與電量。需要一次擺好多個導體，或電腦較慢時，可以關掉。</p>
+<p>開著時結果會即時更新，不需要按「計算」。關掉後，移動物件或改數值時只會更新形狀，按「計算」或 C 鍵才會算出場線與電量。需要一次擺好多個導體，或電腦較慢時，可以關掉。</p>
 <h3>圖形與單位</h3>
 <p>圖形是無限長柱體的截面，柱體與紙面垂直，屬於二維靜電場。「點電荷」因此代表與紙面垂直的無限長帶電直線，電場為 <span class="nw">E = q/r</span>，和三維點電荷的 1/r² 不同。</p>
 <p>電荷是每單位長度的電荷 λ，單位為 λ₀，電位的單位為 <span class="nw">λ₀/(2πε₀)</span>，長度的單位是「格」，大小見圖上的比例尺。</p>
 <p>二維的電位在無窮遠處會發散，所以參考點（<span class="nw">V = 0</span>）取在離原點約 1,000 格的地方，接地也是指這個電位，因此接地導體的感應電荷會比課本的理想值略小。</p>
 <h3>顏色與記號</h3>
+<p>導體上標的 Q 是總電荷，V 是電位，可以分別在「顯示」裡關掉。同一個導體的電位處處相同，所以只標一個值。</p>
 <p>紅色是正電荷，藍色是負電荷，顏色越深，電荷密度越大。尖角的電荷密度理論上會發散，所以最深的顏色只表示密度很大，不代表確切的數值。</p>
 <p>「＋」與「－」畫在每條電場線的兩端，每個記號代表大致等量的電荷，記號越密的地方，電荷密度也越大。把滑鼠移到導體表面，可以讀出電荷密度 σ，單位為 <span class="nw">λ₀／格</span>。</p>
 </details>
@@ -145,21 +152,29 @@ function selfCross(A) {
 }
 const holesOf = c => c.hollow ? [] : c.holes || []; // 導體上挖的洞（薄殼沒有洞）
 const inMetal = (O, H, x, y) => inside(O, x, y) && !H.some(h => inside(h, x, y));
+// 點到輪廓的距離是否小於 e；兩圈輪廓是否貼在一起（縫太小時電荷密度算不準，一律當成接觸）
+const TOUCH = 5e-4;
+const nearLoop = (x, y, L, e) => L.some((a, i) => { const b = L[(i + 1) % L.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return hyp(x - a[0] - t * dx, y - a[1] - t * dy) < e; });
+const touches = (A, B, e = TOUCH) => {
+  const box = L => [0, 1].flatMap(k => [Math.min(...L.map(p => p[k])), Math.max(...L.map(p => p[k]))]), a = box(A), b = box(B);
+  if (a[0] > b[1] + e || b[0] > a[1] + e || a[2] > b[3] + e || b[2] > a[3] + e) return false;
+  return A.some(p => nearLoop(p[0], p[1], B, e)) || B.some(p => nearLoop(p[0], p[1], A, e));
+};
 function validate(cs, qs = []) {
   const O = cs.map(c => outline(c, 6)), H = cs.map(c => holesOf(c).map(p => outline({ pts: p }, 6))), n = cs.length;
   for (let i = 0; i < n; i++) {
     if (selfCross(O[i]) || H[i].some(selfCross)) return { msg: "輪廓自己交叉了，請調整控制點", bad: [i] };
     for (let a = 0; a < H[i].length; a++) {
-      const h = H[i][a]; if (crosses(h, O[i]) || !inside(O[i], h[0][0], h[0][1])) return { msg: "洞超出了導體的範圍", bad: [i] };
-      for (let b = a + 1; b < H[i].length; b++) { const g = H[i][b]; if (crosses(h, g) || inside(h, g[0][0], g[0][1]) || inside(g, h[0][0], h[0][1])) return { msg: "同一個導體上的兩個洞重疊了", bad: [i] }; }
+      const h = H[i][a]; if (crosses(h, O[i]) || touches(h, O[i]) || !inside(O[i], h[0][0], h[0][1])) return { msg: "洞超出或碰到了導體的邊緣，請往內移或縮小", bad: [i] };
+      for (let b = a + 1; b < H[i].length; b++) { const g = H[i][b]; if (crosses(h, g) || touches(h, g) || inside(h, g[0][0], g[0][1]) || inside(g, h[0][0], h[0][1])) return { msg: "同一個導體上的兩個洞重疊或貼在一起了，請把它們分開", bad: [i] }; }
     }
   }
   const within = (i, j) => !cs[i].hollow && inMetal(O[i], H[i], O[j][0][0], O[j][0][1]);
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    if ([O[i], ...H[i]].some(a => [O[j], ...H[j]].some(b => crosses(a, b)))) return { msg: "有兩個導體重疊，請把它們分開（如果要互相導電，請留一點小縫，再按「接上另一個導體」）", bad: [i, j] };
+    if ([O[i], ...H[i]].some(a => [O[j], ...H[j]].some(b => crosses(a, b) || touches(a, b)))) return { msg: "有兩個導體重疊或貼在一起，請把它們分開（如果要互相導電，請留一點小縫，再按「接上另一個導體」。開著「吸附」不好留縫時，可以先關掉）", bad: [i, j] };
     if (within(i, j) || within(j, i)) return { msg: "有導體位在另一個導體的實心部分，請先挖洞，或把外側導體改成空心", bad: [i, j] };
   }
-  for (const q of qs) for (let i = 0; i < n; i++) if (!cs[i].hollow && inMetal(O[i], H[i], q.x, q.y)) return { msg: "點電荷位在導體的實心部分，請移到外面或洞裡", bad: [i] };
+  for (const q of qs) for (let i = 0; i < n; i++) if ([O[i], ...H[i]].some(L => nearLoop(q.x, q.y, L, TOUCH))) return { msg: "點電荷剛好在導體表面上，請移開一點", bad: [i] }; else if (!cs[i].hollow && inMetal(O[i], H[i], q.x, q.y)) return { msg: "點電荷位在導體的實心部分，請移到外面或洞裡", bad: [i] };
   return null;
 }
 // 依尖角距離與間隙決定線段長度，切成邊界元素
@@ -265,7 +280,7 @@ function solve(cs, opt = {}, qs = []) {
     A.push(R);
   });
   const X = gauss(A, b); if (!X) return null;
-  const S = { P, cs, qs, sig: X.slice(0, n), V: Array.from(X.slice(n)), O: P.O, H: P.H };
+  const S = { P, cs: cs.map(c => ({ ...c })), qs, sig: X.slice(0, n), V: Array.from(X.slice(n)), O: P.O, H: P.H };
   S.Q = P.range.map(([a, e]) => { let s = 0; for (let j = a; j < e; j++) s += S.sig[j] * L[j]; return s; });
   for (const l of P.loops) { l.q = 0; for (let j = l.a; j < l.e; j++) l.q += S.sig[j] * L[j]; }
   S.Qt = S.Q.reduce((a, q) => a + q, 0);
@@ -494,6 +509,17 @@ function fitStroke(raw, unit) {
 }
 const circle = (x, y, r, n = 16) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(2 * Math.PI * i / n), y + r * Math.sin(2 * Math.PI * i / n), false]);
 const rect = (x, y, w, h) => [[x - w / 2, y - h / 2, true], [x + w / 2, y - h / 2, true], [x + w / 2, y + h / 2, true], [x - w / 2, y + h / 2, true]];
+// 由控制點判斷是不是正圓或矩形，都不是就傳回 null。不另外存類型，洞、舊存檔、複製和復原都適用
+function shapeOf(L) {
+  const n = L.length, X = L.map(p => p[0]), Y = L.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), w = x1 - x0, h = y1 - y0, e = 1e-6 * (w + h), eq = (a, b) => Math.abs(a - b) < e;
+  if (n === 4 && w > e && h > e && L.every((p, i) => { const q = L[(i + 1) % 4]; return p[2] && (eq(p[0], x0) || eq(p[0], x1)) && (eq(p[1], y0) || eq(p[1], y1)) && eq(p[0], q[0]) !== eq(p[1], q[1]); })) return { t: "rect", x: (x0 + x1) / 2, y: (y0 + y1) / 2, w, h };
+  if (n < 8) return null;
+  const x = X.reduce((a, b) => a + b) / n, y = Y.reduce((a, b) => a + b) / n, r = hyp(X[0] - x, Y[0] - y);
+  return L.every((p, i) => { const q = L[(i + 1) % n]; return !p[2] && eq(hyp(p[0] - x, p[1] - y), r) && eq(hyp(p[0] - q[0], p[1] - q[1]), 2 * r * Math.sin(Math.PI / n)); }) ? { t: "cir", x, y, r } : null;
+}
+const frameOf = L => { const o = outline({ pts: L }), X = o.map(p => p[0]), Y = o.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y); return { t: "free", x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 }; };
+// 就地改寫控制點：o 是原本的點，以 (x, y) 為中心縮放 kx、ky 倍，再把中心移到 (nx, ny)
+const rescale = (L, o, x, y, kx, ky, nx = x, ny = y) => L.forEach((p, i) => { p[0] = nx + (o[i][0] - x) * kx; p[1] = ny + (o[i][1] - y) * ky; });
 </script>
 <script>
 "use strict";
@@ -539,10 +565,13 @@ function compute(draft) {
         if ($("sV").checked) CT = contours(sol, G, +$("nV").value, !draft);
         if ($("sB").checked) bg = tint(G);
       }
-      if ($("sQ").checked) labels = cs.map((c, k) => {
-        const t = "Q = " + sgn(sol.Q[k], 2), p = labelSpot(sol, k, 80 / view.s, 34 / view.s), b = sol.box[k]; if (p) return { t, x: p[0], y: p[1], dy: 5 };
-        return sy(b[3]) > 34 ? { t, x: (b[0] + b[1]) / 2, y: b[3], dy: c.hollow ? -20 : -9 } : { t, x: (b[0] + b[1]) / 2, y: b[2], dy: c.hollow ? 30 : 20 };
-      }).concat(qs.map(q => ({ t: "q = " + sgn(q.val, 2), x: q.x, y: q.y, dy: -14 })));
+      // 標籤最多兩行（電量、電位）：放得進導體就放裡面，否則放上方或下方
+      labels = cs.flatMap((c, k) => {
+        const t = [$("sQ").checked && "Q = " + sgn(sol.Q[k], 2), $("sU").checked && "V = " + volt(sol.V[k])].filter(Boolean), up = 17 * (t.length - 1), b = sol.box[k]; if (!t.length) return [];
+        const p = labelSpot(sol, k, 80 / view.s, (34 + up) / view.s), top = sy(b[3]) > 34 + up, [x, y, dy] = p ? [...p, 5 - up / 2] : [(b[0] + b[1]) / 2, top ? b[3] : b[2], top ? (c.hollow ? -20 : -9) - up : c.hollow ? 30 : 20];
+        return t.map((s, i) => ({ t: s, x, y, dy: dy + 17 * i }));
+      });
+      if ($("sQ").checked) labels.push(...qs.map(q => ({ t: "q = " + sgn(q.val, 2), x: q.x, y: q.y, dy: -14 })));
     }
   }
   draw(); panel(); read();
@@ -583,6 +612,11 @@ function clipRuns(p) { // 去掉畫面外的部分
 const S2 = p => [sx(p[0]), sy(p[1])];
 function paint(B) {
   if (bg) { const q = G.d * view.s; B.image(bg, sx(G.x0) - q / 2, sy(G.y0 + (G.ny - 1) * G.d) - q / 2, G.nx * q, G.ny * q); }
+  if ($("gd").checked) {
+    let g = gs; while (g * view.s < 8) g *= 2; const line = (v, a, b) => B.path([a, b], { stroke: g < 1 && Math.abs(v - Math.round(v)) < 1e-6 ? "rgba(31,41,51,.3)" : "rgba(31,41,51,.14)", w: 1 });
+    for (let i = Math.ceil(wx(0) / g); i * g <= wx(W); i++) line(i * g, [sx(i * g), 0], [sx(i * g), H]);
+    for (let i = Math.ceil(wy(H) / g); i * g <= wy(0); i++) line(i * g, [0, sy(i * g)], [W, sy(i * g)]);
+  }
   if (CT) for (const c of CT.out) B.path(c.pts.map(S2), { stroke: "#0b7a5e", w: 1 });
   const arrows = [];
   if (FL && $("sE").checked) for (const l of FL.lines) for (const r of clipRuns(l.pts.map(S2))) {
@@ -598,14 +632,14 @@ function paint(B) {
   });
   cs.forEach((c, k) => { if (!c.link) return; const A = outline(c, 6); let d = Infinity, w = null; for (const i of groupOf(k)) if (i < k) for (const q of outline(cs[i], 6)) for (const p of A) { const r = hyp(p[0] - q[0], p[1] - q[1]); if (r < d) { d = r; w = [S2(p), S2(q)]; } } if (w) { B.path(w, { stroke: "#59636e", w: 6, cap: "round" }); B.path(w, { stroke: "#d3d8dd", w: 3.4, cap: "round" }); } });
   if (sol && $("sS").checked) {
-    const P = sol.P, all = []; for (let i = 0; i < P.n; i++) { all.push(Math.abs(sol.fo[i])); if (cs[P.k[i]].hollow) all.push(Math.abs(sol.fi[i])); }
+    const P = sol.P, all = []; for (let i = 0; i < P.n; i++) { all.push(Math.abs(sol.fo[i])); if (sol.cs[P.k[i]].hollow) all.push(Math.abs(sol.fi[i])); }
     all.sort((a, b) => a - b); const top = all[Math.floor(all.length * .93)] || 1;
     const col = v => { const t = Math.min(1, Math.abs(v) / top), h = v > 0 ? [200, 20, 20] : [20, 70, 200]; return "rgb(" + h.map(q => Math.round(236 + (q - 236) * t)).join() + ")"; };
     const strip = (i, off, v) => { const nx = P.ty[i], ny = P.tx[i], ax = sx(P.ax[i]) + nx * off, ay = sy(P.ay[i]) + ny * off, l = P.L[i] * view.s; B.path([[ax, ay], [ax + P.tx[i] * l, ay - P.ty[i] * l]], { stroke: col(v), w: 3.4, cap: "round" }); };
-    for (let i = 0; i < P.n; i++) if (cs[P.k[i]].hollow) { strip(i, 2, sol.fo[i]); strip(i, -2, sol.fi[i]); } else strip(i, -1.6, sol.fo[i]);
+    for (let i = 0; i < P.n; i++) if (sol.cs[P.k[i]].hollow) { strip(i, 2, sol.fo[i]); strip(i, -2, sol.fi[i]); } else strip(i, -1.6, sol.fo[i]);
   }
   if (FL && $("sP").checked) for (const m of chargeMarks(sol, FL.lines)) {
-    const shell = cs[m.k].hollow, d = shell ? 11 : [9, 6, 3].find(d => whichSolid(sol, m.x + 2 * d / view.s * m.nx, m.y + 2 * d / view.s * m.ny) === m.k) || 0, // 薄導體縮小偏移，記號才留在自己那一面
+    const shell = sol.cs[m.k].hollow, d = shell ? 11 : [9, 6, 3].find(d => whichSolid(sol, m.x + 2 * d / view.s * m.nx, m.y + 2 * d / view.s * m.ny) === m.k) || 0, // 薄導體縮小偏移，記號才留在自己那一面
       x = sx(m.x) + d * m.nx, y = sy(m.y) - d * m.ny, st = { stroke: m.s > 0 ? "#b01212" : "#1240b0", w: 1.7 };
     if (x < -9 || x > W + 9 || y < -9 || y > H + 9) continue;
     if (shell) B.path(circle(x, y, 5.5, 14), { close: 1, fill: "#fff" });
@@ -624,24 +658,29 @@ function draw() {
   if (qs[selQ]) canvasB.path(circle(sx(qs[selQ].x), sy(qs[selQ].y), 12, 24), { close: 1, stroke: "#e08a00", w: 2.5 });
   if (sel >= 0 && cs[sel]) {
     for (const i of loopIds(cs[sel])) canvasB.path(outline({ pts: loop(cs[sel], i) }).map(S2), { close: 1, stroke: "#e08a00", w: i >= 0 && i === selH ? 3 : 1.5 });
-    for (const p of selH >= 0 ? loop(cs[sel], selH) : loopIds(cs[sel]).flatMap(i => loop(cs[sel], i))) { const [x, y] = S2(p); canvasB.path(p[2] ? [[x - 4, y - 4], [x + 4, y - 4], [x + 4, y + 4], [x - 4, y + 4]] : circle(x, y, 4.5, 14), { close: 1, fill: "#fff", stroke: "#e08a00", w: 1.8 }); }
+    for (const g of (selH >= 0 ? [selH] : loopIds(cs[sel])).flatMap(i => grips(loop(cs[sel], i)))) { const x = sx(g.x), y = sy(g.y); canvasB.path(g.sharp ? [[x - 4, y - 4], [x + 4, y - 4], [x + 4, y + 4], [x - 4, y + 4]] : circle(x, y, 4.5, 14), { close: 1, fill: "#fff", stroke: "#e08a00", w: 1.8 }); }
   }
   if (act && act.k === "pen") canvasB.path(act.raw.map(S2), { stroke: "#e08a00", w: 2 });
   if (act && act.shape) canvasB.path(outline({ pts: act.shape }).map(S2), { close: 1, stroke: "#e08a00", w: 2 });
 }
 const sgn = (v, n) => Math.abs(v) < .5 * 10 ** -n ? "0" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(n);
+const volt = v => Math.abs(v) < .005 ? "0" : v.toFixed(2).replace("-", "−");
 const num = v => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3).replace("-", "−");
 const range = v => { const m = Math.max(+$("vr").max, Math.ceil(Math.abs(v))); $("vr").max = m; $("vr").min = -m; $("vr").value = v; };
+const sizeLoop = () => loop(cs[sel], selH), sizeNow = () => shapeOf(sizeLoop()) || frameOf(sizeLoop());
+// 以中心為準改尺寸；不規則形等比例縮放（寬高一起變）
+const setSize = (v, tall) => { const L = sizeLoop(), s = sizeNow(), o = L.map(p => p.slice()), k = v / (s.t === "cir" ? s.r : tall ? s.h : s.w), one = s.t === "rect"; rescale(L, o, s.x, s.y, one && tall ? 1 : k, one && !tall ? 1 : k); };
 function panel() {
-  const q = qs[selQ], c = q ? null : cs[sel]; $("none").hidden = !!(c || q); $("prop").hidden = !(c || q); if (!c) linking = false; for (const i of ["mrow", "hrow", "drow", "lrow"]) $(i).hidden = !!q; $("del").textContent = q ? "刪除點電荷" : "刪除導體";
-  if (q) { $("pname").textContent = "點電荷 " + (selQ + 1); $("valrow").style.display = "flex"; range(q.val); if (document.activeElement !== $("vn")) $("vn").value = +q.val.toFixed(3); $("res").textContent = ""; }
+  const q = qs[selQ], c = q ? null : cs[sel]; $("none").hidden = !!(c || q); $("prop").hidden = !(c || q); if (!c) linking = false; for (const i of ["srow", "mrow", "hrow", "drow", "lrow"]) $(i).hidden = !!q; $("del").textContent = q ? "刪除點電荷" : "刪除導體";
+  if (q) { $("pname").textContent = "點電荷 " + (selQ + 1); $("valrow").style.display = "flex"; range(q.val); if (document.activeElement !== $("vn")) $("vn").value = +q.val.toFixed(3); $("res").textContent = ""; $("sname").textContent = ""; }
   if (c) {
+    { const s = sizeNow(); $("sname").textContent = { cir: "圓形", rect: "矩形", free: "不規則形" }[s.t]; $("swl").textContent = s.t === "cir" ? "半徑" : "寬"; $("shl").hidden = s.t === "cir"; for (const [i, v] of [["sw", s.t === "cir" ? s.r : s.w], ["sh", s.h || 0]]) if (document.activeElement !== $(i)) $(i).value = +v.toFixed(3); }
     $("pname").textContent = `導體 ${sel + 1}` + (selH >= 0 ? ` 的洞 ${selH + 1}` : holesOf(c).length ? `（有 ${holesOf(c).length} 個洞）` : ""); { const g = groupOf(sel).filter(i => i !== sel).map(i => i + 1); if (g.length) $("pname").textContent += `，和導體 ${g.join("、")} 相連`; $("unlink").hidden = !g.length; $("link").hidden = cs.length < 2; $("link").classList.toggle("on", linking); } $("dig").disabled = c.hollow; $("dig").classList.toggle("on", dig); $("delh").hidden = selH < 0; $("hollow").disabled = holesOf(c).length > 0; document.querySelectorAll("[name=m]").forEach(r => r.checked = r.value === c.mode); $("valrow").style.display = c.mode === "G" ? "none" : "flex";
     range(getVal()); if (document.activeElement !== $("vn")) $("vn").value = +getVal().toFixed(3); $("hollow").checked = c.hollow;
     $("res").textContent = sol ? `${c.link && c.mode === "Q" ? `整組總電荷 ${sgn(getVal(), 3)}（上方數值調整的是整組）\n` : ""}${c.link ? "這個導體的電荷" : "總電荷"} Q = ${num(sol.Q[sel])}，電位 V = ${num(sol.V[sel])}` + (holesOf(c).length ? sol.P.loops.filter(l => l.k === sel).map(l => `\n${l.h < 0 ? "外表面" : `洞 ${l.h + 1} 的內壁`}電荷 ${sgn(l.q, 3)}`).join("") : "") : "";
   }
   $("zt").textContent = Math.round(view.s / .9) + "%"; $("nEt").textContent = $("nE").value; $("nVt").textContent = $("nV").value;
-  const stale = !sol && !bad && cs.length + qs.length > 0, auto = $("auto").checked; $("go").hidden = auto; $("go").classList.toggle("on", stale); $("cst").textContent = auto ? "" : stale ? "已變更，尚未計算" : viewDirty ? "畫面已移動或縮放，再按一次可以補齊" : sol ? "已是最新結果" : "";
+  const stale = !sol && !bad && cs.length + qs.length > 0, auto = $("auto").checked; $("go").disabled = auto; $("go").classList.toggle("on", stale && !auto); $("cst").textContent = auto ? "即時更新中" : stale ? "已變更，尚未計算" : viewDirty ? "畫面已移動或縮放，再按一次可以補齊" : sol ? "已是最新結果" : "";
   $("info").textContent = CT && CT.step ? `相鄰等位線的電位差 ΔV = ${+CT.step.toPrecision(3)}` : "";
   document.querySelectorAll("[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === tool));
   $("tip").textContent = linking ? "點一下要接上的另一個導體" : dig ? "在導體裡面按住滑鼠畫一圈，就會挖出洞" : { sel: "點導體、洞或點電荷可選取，拖動可移動", pen: "按住滑鼠畫一圈，放開後會自動封閉。畫在實心導體裡面，就會挖出洞", cir: "從圓心往外拖，畫在實心導體裡面就會挖出洞", rect: "從一角拖到對角，畫在實心導體裡面就會挖出洞", pt: "在圖上點一下，就會放置點電荷" }[tool]; $("undo").disabled = !hist.length;
@@ -652,7 +691,27 @@ const pick = (x, y) => { // 以輪廓為單位，取面積最小的；h ≥ 0 �
   return b;
 };
 const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return hyp(x - a[0] - t * dx, y - a[1] - t * dy); };
-const node = (px, py) => { if (cs[sel]) for (const h of selH >= 0 ? [selH] : loopIds(cs[sel])) { const n = loop(cs[sel], h).findIndex(p => hyp(sx(p[0]) - px, sy(p[1]) - py) < 9); if (n >= 0) return { h, n }; } return null; };
+// 控制點：圓形 4 個（改半徑），矩形是角和邊中點（改寬高），不規則形是每個輪廓點（i 是編號）
+const SMIN = .02, SMAX = 100;
+let gs = .5; // 網格間距
+const stick = v => $("stk").checked ? +(Math.round(v / gs) * gs).toFixed(6) : v, least = () => $("stk").checked ? gs : SMIN;
+const grips = L => {
+  const s = shapeOf(L); if (!s) return L.map((p, i) => ({ x: p[0], y: p[1], i, sharp: p[2], hit: 9, cur: "pointer" }));
+  const w = s.t === "cir" ? 2 * s.r : s.w, h = s.t === "cir" ? 2 * s.r : s.h, hit = Math.max(4, Math.min(9, .3 * Math.min(w, h) * view.s)), out = [];
+  for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) {
+    if (!a && !b || s.t === "cir" && a && b || s.t === "rect" && (!a && w * view.s < 40 || !b && h * view.s < 40)) continue;
+    out.push({ x: s.x + a * w / 2, y: s.y + b * h / 2, a, b, s, sharp: s.t === "rect", hit, cur: !a ? "ns-resize" : !b ? "ew-resize" : a * b > 0 ? "nesw-resize" : "nwse-resize" });
+  }
+  return out;
+};
+const node = (px, py) => { let b = null, bd = Infinity; if (cs[sel]) for (const h of selH >= 0 ? [selH] : loopIds(cs[sel])) { const L = loop(cs[sel], h); for (const g of grips(L)) { const d = hyp(sx(g.x) - px, sy(g.y) - py); if (d < g.hit && d < bd) { bd = d; b = { L, g }; } } } return b; };
+// 把控制點拖到 (x, y)：圓心或對邊固定
+const pull = (L, o, g, x, y) => {
+  const s = g.s, m = least(); if (!s) { L[g.i][0] = stick(x); L[g.i][1] = stick(y); return; }
+  if (s.t === "cir") { const k = Math.max(m, stick(hyp(x - s.x, y - s.y))) / s.r; rescale(L, o, s.x, s.y, k, k); return; }
+  const side = (a, c, len, v) => { if (!a) return [1, c]; const fix = c - a * len / 2, d = stick(v) - fix, l = Math.max(m, Math.abs(d)); return [l / len, fix + (d ? Math.sign(d) : a) * l / 2]; };
+  const [kx, nx] = side(g.a, s.x, s.w, x), [ky, ny] = side(g.b, s.y, s.h, y); rescale(L, o, s.x, s.y, kx, ky, nx, ny);
+};
 const add = pts => {
   const o = outline({ pts }, 6), k = cs.findIndex(c => { if (c.hollow) return false; const O = outline(c, 6), H = holesOf(c).map(p => outline({ pts: p }, 6)); return inMetal(O, H, o[0][0], o[0][1]) && ![O, ...H].some(l => crosses(l, o)); });
   if (k >= 0) { // 整圈都在實心部分裡：挖洞
@@ -671,29 +730,31 @@ const carry = (k, h) => {
   cs.forEach((d, i) => { const o = poly(d.pts); if (i !== k && B.some(b => inside(b, o[0][0], o[0][1]) && !crosses(b, o))) L.push(d.pts, ...d.holes); });
   return { L: L.map(p => ({ p, o: p.map(q => q.slice()) })), Q: qs.filter(q => B.some(b => inside(b, q.x, q.y))).map(q => ({ q, x: q.x, y: q.y })) };
 };
+// 吸附時拿來對齊網格的點：圓形和不規則形用中心，矩形用左下角
+const anchor = L => { const s = shapeOf(L) || frameOf(L); return s.t === "rect" ? [s.x - s.w / 2, s.y - s.h / 2] : [s.x, s.y]; };
 cv.onpointerdown = e => {
   if (e.button > 1) return; cv.focus(); cv.setPointerCapture(e.pointerId); const px = e.offsetX, py = e.offsetY, x = wx(px), y = wy(py);
   if (e.button === 1) { e.preventDefault(); act = { k: "pan", px, py, vx: view.x, vy: view.y }; return; }
   if (linking) { linking = false; const t = pick(x, y).k; if (t >= 0 && cs[sel]) join(sel, t); panel(); return; }
-  if (tool === "pt") { snap(); qs.push({ x, y, val: nextVal() }); selQ = qs.length - 1; sel = -1; tool = "sel"; commit(); return; }
+  if (tool === "pt") { snap(); qs.push({ x: stick(x), y: stick(y), val: nextVal() }); selQ = qs.length - 1; sel = -1; tool = "sel"; commit(); return; }
   if (tool !== "sel") selQ = -1;
   if (tool === "pen") { act = { k: "pen", raw: [[x, y]] }; sel = -1; return; }
-  if (tool !== "sel") { act = { k: tool, x, y }; sel = -1; return; }
+  if (tool !== "sel") { act = { k: tool, x: stick(x), y: stick(y) }; sel = -1; return; }
   const n = node(px, py);
-  if (n) { const L = loop(cs[sel], n.h); if (e.altKey) { if (L.length > 3) { snap(); L.splice(n.n, 1); commit(); } return; } act = { k: "node", p: L[n.n], first: 1 }; return; }
+  if (n) { const { L, g } = n; if (e.altKey && !g.s) { if (L.length > 3) { snap(); L.splice(g.i, 1); commit(); } return; } act = { k: "node", L, g, o: L.map(p => p.slice()), dx: g.x - x, dy: g.y - y, first: 1, px, py }; return; }
   selQ = pickQ(px, py); if (selQ >= 0) { sel = -1; const q = qs[selQ]; act = { k: "movq", q, dx: q.x - x, dy: q.y - y, first: 1, px, py }; draw(); panel(); return; }
-  ({ k: sel, h: selH } = pick(x, y)); act = sel >= 0 ? { k: "move", x, y, ...carry(sel, selH), first: 1, px, py } : { k: "pan", px, py, vx: view.x, vy: view.y }; draw(); panel();
+  ({ k: sel, h: selH } = pick(x, y)); act = sel >= 0 ? { k: "move", x, y, a: anchor(loop(cs[sel], selH)), ...carry(sel, selH), first: 1, px, py } : { k: "pan", px, py, vx: view.x, vy: view.y }; draw(); panel();
 };
 cv.onpointermove = e => {
   const px = e.offsetX, py = e.offsetY, x = wx(px), y = wy(py); hover = [x, y];
-  if (!act) { cv.style.cursor = tool !== "sel" ? "crosshair" : node(px, py) ? "pointer" : pickQ(px, py) >= 0 || pick(x, y).k >= 0 ? "move" : "default"; read(); return; }
+  if (!act) { const g = tool === "sel" && node(px, py); cv.style.cursor = tool !== "sel" ? "crosshair" : g ? g.g.cur : pickQ(px, py) >= 0 || pick(x, y).k >= 0 ? "move" : "default"; read(); return; }
   if (act.k === "pan") { view.x = act.vx - (px - act.px) / view.s; view.y = act.vy + (py - act.py) / view.s; viewed(); }
   else if (act.k === "pen") { for (const q of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) act.raw.push([wx(q.offsetX), wy(q.offsetY)]); draw(); }
-  else if (act.k === "cir") { act.shape = circle(act.x, act.y, Math.max(.02, hyp(x - act.x, y - act.y))); draw(); }
-  else if (act.k === "rect") { act.shape = rect((x + act.x) / 2, (y + act.y) / 2, Math.abs(x - act.x) + 1e-6, Math.abs(y - act.y) + 1e-6); draw(); }
-  else if (act.k === "move") { if (act.first) { if (hyp(px - act.px, py - act.py) < 3) return; snap(); act.first = 0; } for (const l of act.L) l.p.forEach((p, i) => { p[0] = l.o[i][0] + x - act.x; p[1] = l.o[i][1] + y - act.y; }); for (const m of act.Q) { m.q.x = m.x + x - act.x; m.q.y = m.y + y - act.y; } commit(); }
-  else if (act.k === "movq") { if (act.first) { if (hyp(px - act.px, py - act.py) < 3) return; snap(); act.first = 0; } act.q.x = x + act.dx; act.q.y = y + act.dy; commit(); }
-  else if (act.k === "node") { if (act.first) { snap(); act.first = 0; } act.p[0] = x; act.p[1] = y; commit(); }
+  else if (act.k === "cir") { act.shape = circle(act.x, act.y, Math.max(.02, stick(hyp(x - act.x, y - act.y)))); draw(); }
+  else if (act.k === "rect") { const X = stick(x), Y = stick(y); act.shape = rect((X + act.x) / 2, (Y + act.y) / 2, Math.abs(X - act.x) + 1e-6, Math.abs(Y - act.y) + 1e-6); draw(); }
+  else if (act.k === "move") { if (act.first) { if (hyp(px - act.px, py - act.py) < 3) return; snap(); act.first = 0; } const [ax, ay] = act.a, dx = stick(ax + x - act.x) - ax, dy = stick(ay + y - act.y) - ay; for (const l of act.L) l.p.forEach((p, i) => { p[0] = l.o[i][0] + dx; p[1] = l.o[i][1] + dy; }); for (const m of act.Q) { m.q.x = m.x + dx; m.q.y = m.y + dy; } commit(); }
+  else if (act.k === "movq") { if (act.first) { if (hyp(px - act.px, py - act.py) < 3) return; snap(); act.first = 0; } act.q.x = stick(x + act.dx); act.q.y = stick(y + act.dy); commit(); }
+  else if (act.k === "node") { if (act.first) { if (hyp(px - act.px, py - act.py) < 3) return; snap(); act.first = 0; } pull(act.L, act.o, act.g, x + act.dx, y + act.dy); commit(); }
 };
 cv.onpointerup = cv.onpointercancel = e => {
   const a = act; act = null; if (!a) return;
@@ -702,9 +763,9 @@ cv.onpointerup = cv.onpointercancel = e => {
 };
 cv.ondblclick = e => {
   if (tool !== "sel" || sel < 0) return; const px = e.offsetX, py = e.offsetY, n = node(px, py), c = cs[sel];
-  if (n) { const p = loop(c, n.h)[n.n]; snap(); p[2] = !p[2]; commit(); return; }
+  if (n) { if (n.g.s) return; const p = n.L[n.g.i]; snap(); p[2] = !p[2]; commit(); return; }
   const x = wx(px), y = wy(py); let b = -1, L = null, bd = 10 / view.s;
-  for (const i of loopIds(c)) { const P = loop(c, i), o = outline({ pts: P }); o.forEach((p, q) => { const d = segD(x, y, p, o[(q + 1) % o.length]); if (d < bd) { bd = d; b = q; L = P; } }); } if (!L) return;
+  for (const i of loopIds(c)) { const P = loop(c, i); if (shapeOf(P)) continue; const o = outline({ pts: P }); o.forEach((p, q) => { const d = segD(x, y, p, o[(q + 1) % o.length]); if (d < bd) { bd = d; b = q; L = P; } }); } if (!L) return;
   let A = 0; L.forEach((p, i) => { const q = L[(i + 1) % L.length]; A += p[0] * q[1] - q[0] * p[1]; });
   snap(); if (A < 0) L.reverse(); L.splice(Math.floor(b / 12) + 1, 0, [x, y, false]); commit();
 };
@@ -715,7 +776,7 @@ function read() {
   if (!sol || !hover) { $("read").textContent = !$("auto").checked && !sol && !bad && cs.length + qs.length ? "尚未計算，請按「計算」" : "把滑鼠移到圖上可讀出 V 和 E"; return; } const [x, y] = hover, k = whichSolid(sol, x, y), iq = pickQ(sx(x), sy(y));
   if (iq >= 0) { $("read").textContent = `點電荷 ${iq + 1}：q = ${sgn(qs[iq].val, 3)}`; return; }
   const s = sigmaAt(sol, x, y, 7 / view.s);
-  if (s) { const [ex, ey] = fieldRead(sol, x, y); $("read").textContent = `導體 ${s.k + 1} ${s.loop.h >= 0 ? `洞 ${s.loop.h + 1} 的內壁` : cs[s.k].hollow ? (s.side > 0 ? "外側表面" : "內側表面") : "表面"}：σ = ${sgn(s.sig, 3)}，V = ${num(sol.V[s.k])}` + (k < 0 ? `，|E| = ${num(hyp(ex, ey))}` : ""); return; }
+  if (s) { const [ex, ey] = fieldRead(sol, x, y); $("read").textContent = `導體 ${s.k + 1} ${s.loop.h >= 0 ? `洞 ${s.loop.h + 1} 的內壁` : sol.cs[s.k].hollow ? (s.side > 0 ? "外側表面" : "內側表面") : "表面"}：σ = ${sgn(s.sig, 3)}，V = ${num(sol.V[s.k])}` + (k < 0 ? `，|E| = ${num(hyp(ex, ey))}` : ""); return; }
   if (k >= 0) { $("read").textContent = `導體 ${k + 1} 內部：V = ${num(sol.V[k])}，E = 0`; return; }
   const v = pot(sol, x, y), [ex, ey] = fieldRead(sol, x, y); $("read").textContent = `V = ${num(v)}，|E| = ${num(hyp(ex, ey))}，方向 ${Math.round(Math.atan2(ey, ex) * 180 / Math.PI)}°`.replace("向 -", "向 −");
 }
@@ -740,8 +801,10 @@ $("dup").onclick = () => { snap(); if (qs[selQ]) { qs.push({ ...qs[selQ], x: qs[
 document.querySelectorAll("[name=m]").forEach(r => r.onchange = () => { const v = getVal(); snap(); for (const i of groupOf(sel)) cs[i].mode = r.value; setVal(v); commit(); });
 $("vr").onpointerdown = snap; $("vr").oninput = () => { setVal(+$("vr").value); $("vn").value = $("vr").value; commit(); };
 $("vn").onfocus = snap; $("vn").oninput = () => { const v = parseFloat($("vn").value); if (isFinite(v)) { setVal(v); commit(); } };
+{ let fresh = true; for (const i of ["sw", "sh"]) { $(i).onfocus = $(i).onchange = () => { fresh = true; }; $(i).onblur = panel; $(i).oninput = () => { const v = parseFloat($(i).value); if (!(v >= SMIN && v <= SMAX) || !cs[sel]) return; if (fresh) { snap(); fresh = false; } setSize(v, i === "sh"); commit(); }; } } // 輸入到一半的無效數字先不理會
+$("gd").onchange = draw; $("stk").onchange = () => { if ($("stk").checked) $("gd").checked = true; draw(); }; $("gs").oninput = () => { const v = parseFloat($("gs").value); if (v >= .05 && v <= 10) { gs = v; draw(); } }; $("gs").onblur = () => { $("gs").value = gs; };
 $("hollow").onchange = () => { snap(); cs[sel].hollow = $("hollow").checked; commit(); };
-for (const i of ["sE", "sV", "sB", "sS", "sP", "sQ", "nE", "nV"]) $(i).oninput = shown;
+for (const i of ["sE", "sV", "sB", "sS", "sP", "sQ", "sU", "nE", "nV"]) $(i).oninput = shown;
 $("auto").onchange = () => { if ($("auto").checked) queue(); else panel(); }; $("go").onclick = goNow;
 $("fit").onclick = () => { view = { x: 0, y: 0, s: 90 }; viewed(); };
 function svgText() { const o = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><clipPath id="c"><rect width="${W}" height="${H}"/></clipPath></defs><rect width="${W}" height="${H}" fill="#fff"/><g clip-path="url(#c)">`]; paint(svgB(o)); o.push("</g></svg>"); return o.join("\n"); }
