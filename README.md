@@ -2,7 +2,7 @@
 
 在網頁上畫出任意形狀的帶電導體，就會算出表面電荷，並畫出電場線與等位線。也可以切換到三維，計算導體球、球殼、點電荷與無限大平板的電場。
 
-線上使用：<https://kshfjfjskffff.github.io/efield-2d/>
+線上使用：<https://kshfjfjskffff.github.io/efield/>
 
 ## 功能
 
