@@ -35,6 +35,7 @@ input[type=number]{width:76px}
 h3{font-size:13px;margin:12px 0 2px}
 details p,details ul{margin:6px 0;font-size:13px}details ul{padding-left:18px}
 summary{cursor:pointer}
+input[type=number]:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -46,7 +47,7 @@ summary{cursor:pointer}
 <button data-t="sel" title="快捷鍵 1">選取</button><button data-t="pen" title="快捷鍵 2">徒手畫</button><button data-t="cir" title="快捷鍵 3">圓形</button><button data-t="rect" title="快捷鍵 4">矩形</button><button data-t="pt" title="快捷鍵 5">點電荷</button><button id="plates">加平行板</button><button id="wall">加無限大平板</button>
 </div>
 <div class="row"><select id="preset" aria-label="載入範例"><option value="">載入範例…</option></select><button id="undo">復原</button><button id="clear">全部清除</button></div>
-<div class="row"><label><input type="checkbox" id="gd">網格</label><label><input type="checkbox" id="stk">吸附</label><label>間距 <input type="number" id="gs" value="0.5" min="0" max="10" step="0.1" style="width:64px"></label><span class="dim">格</span></div>
+<div class="row"><label><input type="checkbox" id="gd">網格</label><label><input type="checkbox" id="stk">吸附</label><label>間距 <input type="number" id="gs" value="0.5" min="0" max="10" step="0.1" style="width:64px"></label><span class="dim">格</span><label><input type="checkbox" id="ga" checked>隨縮放調整</label></div>
 <div class="row"><label><input type="checkbox" id="auto" checked>自動計算</label><button id="go" title="快捷鍵 C">計算</button><span id="cst" class="dim"></span></div>
 <div id="tip" class="dim"></div>
 <h2>選取的物件</h2>
@@ -84,7 +85,11 @@ summary{cursor:pointer}
 <li>按「隱藏面板」或 H 鍵可以收起右側面板，讓圖面變大，再按一次就會恢復。</li>
 </ul>
 <h3>網格與吸附</h3>
-<p>「網格」會在圖上顯示格線，匯出 SVG 時也會一起輸出。「吸附」會讓圓形、矩形、點電荷和不規則形的控制點對齊網格，徒手畫的筆跡不受影響。移動圓形和不規則形時對齊的是中心，移動矩形時對齊的是左下角。</p>
+<ul>
+<li>「網格」會在圖上顯示格線，匯出 SVG 時也會一起輸出。</li>
+<li>「隨縮放調整」開著時，放大畫面會出現更細的格線，縮小時細格線會隱藏，只留下較粗的。關掉後可以自己輸入間距。</li>
+<li>「吸附」會讓圓形、矩形、點電荷和不規則形的控制點對齊目前的網格，徒手畫的筆跡不受影響。移動圓形和不規則形時對齊的是中心，移動矩形時對齊的是左下角。</li>
+</ul>
 <h3>挖洞與點電荷</h3>
 <ul>
 <li>在實心導體裡面畫一圈就會挖出洞，二維時徒手、圓形、矩形都可以，三維只能挖球形洞。洞裡還能再畫帶電的導體。</li>
@@ -108,7 +113,7 @@ summary{cursor:pointer}
 <div data-dim="3">
 <p>圖形是通過球心的剖面，球心和點電荷都在這個平面上。點電荷的電場是 <span class="nw">E = kq/r²</span>，電位是 <span class="nw">V = kq/r</span>，和高中課本相同。</p>
 <p>電荷的單位記為 q₀，長度的單位是「格」，所以電位的單位是 <span class="nw">kq₀/格</span>，電場的單位是 <span class="nw">kq₀/格²</span>。無窮遠處的電位為零，接地也是指這個電位。</p>
-<p>剖面上的電場線是真正的電場線，但三維的電場線也會往平面外散開，所以線的疏密不能代表電場的強弱。要比較強弱，請把滑鼠移到圖上讀出 E，或看等位線的間距，間距越小的地方電場越強。點電荷附近的等位線太密，所以省略不畫，那裡的顏色也只表示電位很高或很低。</p>
+<p>剖面上的電場線是真正的電場線，但三維的電場線也會往平面外散開，所以線的疏密不能代表電場的強弱。要比較強弱，請把滑鼠移到圖上讀出 E，或看等位線的間距，間距越小的地方電場越強。點電荷附近的等位線太密，所以省略不畫，改用底色表示，越靠近電荷顏色越深。</p>
 <h3>無限大平板</h3>
 <ul>
 <li>按「加無限大平板」會放入一片垂直畫面的導體平板，拖動可以移動，面板上可以輸入角度。平板的電位固定為零，兩側互不影響。</li>
@@ -477,7 +482,7 @@ function potGrid(S, x0, y0, d, nx, ny, rmin = 0) {
     const x = x0 + i * d, y = y0 + j * d, k = whichSolid(S, x, y), w = k >= 0 ? S.V[k] : pot(S, x, y, rmin);
     v[j * nx + i] = w; if (w < lo) lo = w; if (w > hi) hi = w;
   }
-  const tol = 2e-3 * (hi - lo); // 空腔內的等位區：抹掉數值雜訊
+  const tol = (S.d3 ? 1e-5 : 2e-3) * (hi - lo); // 空腔內的等位區：抹掉數值雜訊（三維的解很準，門檻要小，才不會抹掉內壁附近真正的變化）
   S.cs.forEach((c, k) => {
     const R = c.hollow ? [S.O[k]] : S.H[k]; if (!R.length) return; const b = S.box[k];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * d, y = y0 + j * d, q = j * nx + i; if (x > b[0] && x < b[1] && y > b[2] && y < b[3] && Math.abs(v[q] - S.V[k]) < tol && R.some(o => inside(o, x, y))) { v[q] = S.V[k]; flat[q] = k; } }
@@ -804,8 +809,8 @@ function compute(draft) {
       for (const q of qs) ext = Math.max(ext, hyp(q.x - view.x, q.y - view.y));
       if ($("sE").checked || $("sP").checked) FL = fieldLines(sol, +$("nE").value, { cx: view.x, cy: view.y, ext: ext * 1.1, step: (draft ? 22 : 11) / view.s, hw: W / 2 / view.s, hh: H / 2 / view.s });
       if ($("sV").checked || $("sB").checked) {
-        const px = draft ? 15 : 7, d = px / view.s; G = potGrid(sol, wx(-px), wy(H + px), d, Math.ceil(W / px) + 3, Math.ceil(H / px) + 3, (dim === 3 ? 26 : 14) / view.s);
-        if (dim === 3) { const a = G.v.slice().sort(), m = a.length; G.lo = Math.min(a[Math.floor(m * .015)], ...cs.map((_, k) => sol.V[k])); G.hi = Math.max(a[Math.floor(m * .985)], ...cs.map((_, k) => sol.V[k])); }
+        const px = draft ? 15 : 7, d = px / view.s; G = potGrid(sol, wx(-px), wy(H + px), d, Math.ceil(W / px) + 3, Math.ceil(H / px) + 3, 14 / view.s);
+        if (dim === 3) { const a = G.v.slice().sort(), m = a.length, cut = .01; G.lo = Math.min(a[Math.floor(m * cut)], ...cs.map((_, k) => sol.V[k])); G.hi = Math.max(a[Math.floor(m * (1 - cut))], ...cs.map((_, k) => sol.V[k])); }
         if ($("sV").checked) CT = contours(sol, G, +$("nV").value, !draft);
         if ($("sB").checked) bg = tint(G);
       }
@@ -836,9 +841,10 @@ function plateSeg() {
   for (const i of [0, 1]) if (Math.abs(d[i]) < 1e-12) { if (p[i] < lo[i] || p[i] > hi[i]) return null; } else { const u = (lo[i] - p[i]) / d[i], v = (hi[i] - p[i]) / d[i]; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
   return t1 > t0 ? [t0, t1].map(t => [p[0] + t * d[0], p[1] + t * d[1]]) : null;
 }
+// 三維點電荷附近的電位會超出等位線的範圍（T > 1），那裡沒有等位線，改讓底色繼續加深。V 與 1/r 成正比，2 − 1/T 會隨距離均勻加深，在 T = 1 也接得平順
 function tint(G) {
   const c = document.createElement("canvas"); c.width = G.nx; c.height = G.ny; const g = c.getContext("2d"), im = g.createImageData(G.nx, G.ny), span = G.lo < 0 && G.hi > 0, mid = span ? 0 : G.lo >= 0 ? G.lo : G.hi, half = Math.max(G.hi - mid, mid - G.lo) || 1;
-  for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) { const t = (G.v[j * G.nx + i] - mid) / half, a = Math.min(1, Math.abs(t)) * .75, q = ((G.ny - 1 - j) * G.nx + i) * 4, h = t > 0 ? [240, 150, 120] : [125, 170, 230]; for (let k = 0; k < 3; k++) im.data[q + k] = 255 + (h[k] - 255) * a; im.data[q + 3] = 255; }
+  for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) { const t = (G.v[j * G.nx + i] - mid) / half, T = Math.abs(t), a = .75 * (T > 1 ? 2 - 1 / T : T), q = ((G.ny - 1 - j) * G.nx + i) * 4, h = t > 0 ? [240, 150, 120] : [125, 170, 230]; for (let k = 0; k < 3; k++) im.data[q + k] = 255 + (h[k] - 255) * a; im.data[q + 3] = 255; }
   g.putImageData(im, 0, 0); return c;
 }
 // 同一套繪圖指令輸出到 canvas 或 SVG
@@ -864,7 +870,9 @@ const S2 = p => [sx(p[0]), sy(p[1])];
 function paint(B) {
   if (bg) { const q = G.d * view.s; B.image(bg, sx(G.x0) - q / 2, sy(G.y0 + (G.ny - 1) * G.d) - q / 2, G.nx * q, G.ny * q); }
   if ($("gd").checked) {
-    let g = gs; while (g * view.s < 8) g *= 2; const line = (v, a, b) => B.path([a, b], { stroke: g < 1 && Math.abs(v - Math.round(v)) < 1e-6 ? "rgba(31,41,51,.3)" : "rgba(31,41,51,.14)", w: 1 });
+    const auto = $("ga").checked, n = gridLv(), on = (v, m) => Math.abs(v / m - Math.round(v / m)) < 1e-6; let g = grid(); if (!auto) while (g * view.s < 8) g *= 2;
+    const dark = v => auto ? on(v, GRID[n + 2]) ? .42 : on(v, GRID[n + 1]) ? .26 : Math.min(.15, .06 + .0045 * (g * view.s - 12)) : g < 1 && on(v, 1) ? .3 : .14; // 細格線剛出現時較淡
+    const line = (v, a, b) => B.path([a, b], { stroke: `rgba(31,41,51,${+dark(v).toFixed(3)})`.replace("0.", "."), w: 1 });
     for (let i = Math.ceil(wx(0) / g); i * g <= wx(W); i++) line(i * g, [sx(i * g), 0], [sx(i * g), H]);
     for (let i = Math.ceil(wy(H) / g); i * g <= wy(0); i++) line(i * g, [0, sy(i * g)], [W, sy(i * g)]);
   }
@@ -934,6 +942,7 @@ function panel() {
     $("res").textContent = sol ? `${c.link && c.mode === "Q" ? `整組總電荷 ${sgn(getVal(), 3)}（上方數值調整的是整組）\n` : ""}${c.link ? "這個導體的電荷" : "總電荷"} Q = ${num(sol.Q[sel])}，電位 V = ${num(sol.V[sel])}` + (holesOf(c).length ? sol.P.loops.filter(l => l.k === sel).map(l => `\n${l.h < 0 ? "外表面" : `洞 ${l.h + 1} 的內壁`}電荷 ${sgn(l.q, 3)}`).join("") : "") : "";
   }
   $("zt").textContent = Math.round(view.s / .9) + "%"; $("nEt").textContent = $("nE").value; $("nVt").textContent = $("nV").value;
+  $("gs").disabled = $("ga").checked; if ($("ga").checked) $("gs").value = grid();
   const stale = !sol && !bad && some(), auto = $("auto").checked; $("go").disabled = auto; $("go").classList.toggle("on", stale && !auto); $("cst").textContent = auto ? "即時更新中" : stale ? "已變更，尚未計算" : viewDirty ? "畫面已移動或縮放，再按一次可以補齊" : sol ? "已是最新結果" : "";
   $("info").textContent = CT && CT.step ? `相鄰等位線的電位差 ΔV = ${+CT.step.toPrecision(3)}` : ""; if (sol && sol.d3 && sol.err > .01) $("info").textContent += "\n有球靠得很近，間隙附近的數值誤差可能超過 1%";
   document.querySelectorAll("[data-d]").forEach(b => b.classList.toggle("on", +b.dataset.d === dim)); document.querySelectorAll("[data-dim]").forEach(b => b.hidden = +b.dataset.dim !== dim); $("dimt").textContent = dim === 3 ? "只能用球、點電荷與平板" : "柱體的截面，形狀不限";
@@ -949,8 +958,10 @@ const pick = (x, y) => { // 以輪廓為單位，取面積最小的；h ≥ 0 �
 const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return hyp(x - a[0] - t * dx, y - a[1] - t * dy); };
 // 控制點：圓形 4 個（改半徑），矩形是角和邊中點（改寬高），不規則形是每個輪廓點（i 是編號）
 const SMIN = .02, SMAX = 100;
-let gs = .5; // 網格間距
-const stick = v => $("stk").checked ? +(Math.round(v / gs) * gs).toFixed(6) : v, least = () => $("stk").checked ? gs : SMIN;
+let gs = .5; // 自己輸入的網格間距
+// 隨縮放調整：取畫面上至少 12 像素寬的最小一級，每一級都包含較粗那一級的線
+const GRID = [.01, .05, .1, .5, 1, 5, 10, 50, 100], gridLv = () => GRID.findIndex(g => g * view.s >= 12), grid = () => $("ga").checked ? GRID[gridLv()] : gs;
+const stick = v => $("stk").checked ? +(Math.round(v / grid()) * grid()).toFixed(6) : v, least = () => $("stk").checked ? grid() : SMIN;
 const grips = L => {
   const s = shapeOf(L); if (!s) return L.map((p, i) => ({ x: p[0], y: p[1], i, sharp: p[2], hit: 9, cur: "pointer" }));
   const w = s.t === "cir" ? 2 * s.r : s.w, h = s.t === "cir" ? 2 * s.r : s.h, hit = Math.max(4, Math.min(9, .3 * Math.min(w, h) * view.s)), out = [];
@@ -1065,7 +1076,7 @@ document.querySelectorAll("[name=m]").forEach(r => r.onchange = () => { const v 
 $("vr").onpointerdown = snap; $("vr").oninput = () => { setVal(+$("vr").value); $("vn").value = $("vr").value; commit(); };
 $("vn").onfocus = snap; $("vn").oninput = () => { const v = parseFloat($("vn").value); if (isFinite(v)) { setVal(v); commit(); } };
 { let fresh = true; for (const i of ["sw", "sh"]) { $(i).onfocus = $(i).onchange = () => { fresh = true; }; $(i).onblur = panel; $(i).oninput = () => { const v = parseFloat($(i).value); if (!(v >= SMIN && v <= SMAX) || !cs[sel]) return; if (fresh) { snap(); fresh = false; } setSize(v, i === "sh"); commit(); }; } } // 輸入到一半的無效數字先不理會
-$("gd").onchange = draw; $("stk").onchange = () => { if ($("stk").checked) $("gd").checked = true; draw(); }; $("gs").oninput = () => { const v = parseFloat($("gs").value); if (v >= .05 && v <= 10) { gs = v; draw(); } }; $("gs").onblur = () => { $("gs").value = gs; };
+$("gd").onchange = draw; $("stk").onchange = () => { if ($("stk").checked) $("gd").checked = true; draw(); }; $("gs").oninput = () => { const v = parseFloat($("gs").value); if (v >= .05 && v <= 10) { gs = v; draw(); } }; $("gs").onblur = () => { $("gs").value = grid(); }; $("ga").onchange = () => { gs = +$("gs").value; panel(); draw(); }; // 關掉時沿用目前的間距
 $("hollow").onchange = () => { snap(); cs[sel].hollow = $("hollow").checked; commit(); };
 for (const i of ["sE", "sV", "sB", "sS", "sP", "sQ", "sU", "nE", "nV"]) $(i).oninput = shown;
 $("auto").onchange = () => { if ($("auto").checked) queue(); else panel(); }; $("go").onclick = goNow;
