@@ -357,10 +357,10 @@ function fieldRead(S, x, y) {
   const out = !S.cs[P.k[j]].hollow || (x - P.ax[j]) * P.ty[j] - (y - P.ay[j]) * P.tx[j] >= 0, e = out ? S.fo[j] : -S.fi[j];
   return [e * P.ty[j], -e * P.tx[j]];
 }
-// 沿電場（dir=1）或逆電場（dir=−1）追蹤。hit：碰到的線段編號，−1 到遠處，−2 到點電荷
+// 沿電場（dir=1）或逆電場（dir=−1）追蹤。hit：碰到的線段編號，−1 到遠處，−2 到點電荷。nul：走進 E = 0 的點，場線到此為止
 const RQ = 0.01; // 點電荷場線的起始半徑
 function trace(S, p0, x, y, dir, o) {
-  const pts = [p0, [x, y]], P = S.P, eps = (S.d3 ? 1e-9 : 1e-6) * S.Em;
+  const pts = [p0, [x, y]], P = S.P, eps = (S.d3 ? 1e-9 : 1e-6) * S.Em; let pe = null;
   for (let it = 0; it < 1500; it++) {
     const f = field(S, x, y), e = hyp(f.ex, f.ey), ds = f.d, d = Math.min(ds, f.dq), j = f.j;
     if (S.d3 && (f.m >= 0 || f.d < Math.max(0.006, Math.min(0.55 * P.L[j], 0.03)))) { // 三維：最近的表面點是精確值；m ≥ 0 表示已經踏進金屬
@@ -368,6 +368,8 @@ function trace(S, p0, x, y, dir, o) {
       if (w) { pts.push([f.hx, f.hy]); return { pts, hit: j, u: Math.max(0, Math.min(P.L[j], (f.hx - P.ax[j]) * P.tx[j] + (f.hy - P.ay[j]) * P.ty[j])), side: f.m >= 0 || (x - f.hx) * P.ty[j] - (y - f.hy) * P.tx[j] > 0 ? 1 : -1 }; }
     }
     if (e < eps) break;
+    const r0 = pe ? e * hyp(x - pe[2], y - pe[3]) / (hyp(f.ex - pe[0], f.ey - pe[1]) || 1e-300) : Infinity; pe = [f.ex, f.ey, x, y]; // 由電場的變化率估計到 E = 0 的點有多遠
+    if (r0 < 0.05 * d) return { pts, hit: -1, nul: true };
     const kx = dir * f.ex / e, ky = dir * f.ey / e, l = P.L[j];
     if (f.dq < 2 * RQ) { const q = S.qs[f.iq]; if (kx * (q.x - x) + ky * (q.y - y) > 0) { pts.push([q.x, q.y]); return { pts, hit: -2, iq: f.iq, ang: Math.atan2(y - q.y, x - q.x) }; } }
     if (!S.d3 && ds < 0.55 * l) {
@@ -378,7 +380,7 @@ function trace(S, p0, x, y, dir, o) {
       }
     }
     const R = hyp(x - o.cx, y - o.cy); if (R > 25 * o.ext) break;
-    const h = R > o.ext ? 0.12 * d + 0.004 : Math.min(o.step, 0.2 * d + 0.004);
+    let h = R > o.ext ? 0.12 * d + 0.004 : Math.min(o.step, 0.2 * d + 0.004); if (r0 < 0.2 * d) h = Math.min(h, 0.4 * r0);
     const un = (a, b) => { const g = field(S, a, b), q = hyp(g.ex, g.ey) || 1; return [dir * g.ex / q, dir * g.ey / q]; };
     const k2 = un(x + h / 2 * kx, y + h / 2 * ky), k3 = un(x + h / 2 * k2[0], y + h / 2 * k2[1]), k4 = un(x + h * k3[0], y + h * k3[1]);
     x += h / 6 * (kx + 2 * k2[0] + 2 * k3[0] + k4[0]); y += h / 6 * (ky + 2 * k2[1] + 2 * k3[1] + k4[1]);
@@ -409,24 +411,34 @@ function fieldLines(S, N, o) {
   const P = S.P, pos = runs(S, 1, o), neg = runs(S, -1, o), sum = r => r.reduce((s, q) => s + q.tot, 0), fq = s => S.qs.reduce((t, q) => t + Math.max(0, s * q.val) * 2 * Math.PI, 0), phi = Math.max(sum(pos) + fq(1), sum(neg) + fq(-1)) / N, lines = [];
   if (!(phi > 1e-9)) return { lines, phi: 0 };
   const same = (a, b) => a === b || S.cs[a].link && S.cs[a].link === S.cs[b].link;
-  const shoot = (r, w, dir) => {
+  const shoot = (r, w0, dir) => { // 走進 E = 0 的點時，起點往旁邊移一點
+    let t; for (const e of [0, 0.15, -0.15, 0.3, -0.3]) { const w = w0 + e * phi; if (e && !(w > 0 && w < r.tot)) continue; const c = shot(r, w, dir); if (!t || !c.nul) t = c; if (!c.nul) break; }
+    return keep(t, dir);
+  };
+  const shot = (r, w, dir) => {
     const at = v => { let i = 0; while (i < r.idx.length - 1 && r.cum[i + 1] < v) i++; return i; }, weak = i => (r.cum[i + 1] - r.cum[i]) / P.L[r.idx[i]] < 0.05 * r.mean;
     if (r.mean === undefined) r.mean = r.tot / r.idx.reduce((s, j) => s + P.L[j], 0);
     let i = at(w); if (weak(i)) for (const e of [0.05, -0.05, 0.15, -0.15]) { const v = w + e * phi; if (v > 0 && v < r.tot && !weak(at(v))) { w = v; i = at(v); break; } } // 起點落在電場幾乎為 0 的縫裡時，移到旁邊
     const j = r.idx[i], u = Math.max(0.02, Math.min(0.98, (w - r.cum[i]) / (r.cum[i + 1] - r.cum[i]))) * P.L[j], x = P.ax[j] + u * P.tx[j], y = P.ay[j] + u * P.ty[j], g = (S.d3 ? Math.min(0.5 * P.L[j], 0.02) : 0.5 * P.L[j]) * r.side;
     const t = trace(S, [x, y], x + g * P.ty[j], y - g * P.tx[j], dir, o); t.from = j; t.fs = r.side; t.dir = dir;
-    if (t.hit >= 0 && same(P.k[t.hit], P.k[j])) return { hit: -1 }; // 電場線不可能連接同電位的導體，只會是數值雜訊
-    if (dir < 0) { if (t.hit >= 0 && full.has(t.hit * t.side + (t.side < 0 ? -1 : 0)) || fullQ.has(t.hit === -2 ? t.iq : -1)) return t; t.pts.reverse(); } lines.push(t); return t;
+    if (t.hit >= 0 && same(P.k[t.hit], P.k[j])) return { hit: -1, bad: true }; // 電場線不可能連接同電位的導體，只會是數值雜訊
+    return t;
+  };
+  const keep = (t, dir) => {
+    if (t.bad) return t;
+    if (dir < 0) { if (t.hit >= 0 && full.has(t.hit * t.side + (t.side < 0 ? -1 : 0)) || fullQ.has(t.hit === -2 ? t.iq : -1)) return t; t.pts.reverse(); } else if (t.from === -2 && t.hit !== -1) land.push(t);
+    lines.push(t); return t;
   };
   const land = [], full = new Set(), fullQ = new Set();
   // 點電荷：極靠近圓心時各方向的通量相等，所以依角度均分；基準方向取外加電場的方向，圖形才對稱
-  const shootQ = (i, a, dir) => {
-    const q = S.qs[i], t = trace(S, [q.x, q.y], q.x + RQ * Math.cos(a), q.y + RQ * Math.sin(a), dir, o); t.from = -2; t.dir = dir;
-    if (dir < 0) { if (t.hit >= 0 && full.has(t.hit * t.side + (t.side < 0 ? -1 : 0)) || fullQ.has(t.hit === -2 ? t.iq : -1)) return; t.pts.reverse(); }
-    else if (t.hit !== -1) land.push(t); lines.push(t);
+  const shotQ = (i, a, dir) => {
+    const q = S.qs[i], t = trace(S, [q.x, q.y], q.x + RQ * Math.cos(a), q.y + RQ * Math.sin(a), dir, o); t.from = -2; t.dir = dir; return t;
   };
+  const shootQ = (i, a, da) => { let t; for (const e of [0, 0.15, -0.15, 0.3, -0.3]) { t = shotQ(i, a + e * da, -1); if (!t.nul) break; } keep(t, -1); };
+  // 整圈均分：有線走進 E = 0 的點時，整組一起轉半個間隔，圖形仍然對稱
+  const ring = (i, n, dir) => { const a = axis(i); let T; for (const e of [0.5, 0, 0.25]) { T = Array.from({ length: n }, (_, k) => shotQ(i, a + (k + e) / n * TAU, dir)); if (!T.some(t => t.nul)) break; } T.forEach(t => keep(t, dir)); };
   const axis = i => { const q = S.qs[i], all = S.qs; S.qs = all.filter((_, j) => j !== i); const f = field(S, q.x, q.y), e = hyp(f.ex, f.ey); S.qs = all; return e > 1e-6 * S.Em ? Math.atan2(f.ey, f.ex) : 0; }, TAU = 2 * Math.PI;
-  S.qs.forEach((q, i) => { const n = Math.round(q.val * TAU / phi); if (n > 0) { fullQ.add(i); const a = axis(i); for (let k = 0; k < n; k++) shootQ(i, a + (k + 0.5) / n * TAU, 1); } });
+  S.qs.forEach((q, i) => { const n = Math.round(q.val * TAU / phi); if (n > 0) { fullQ.add(i); ring(i, n, 1); } });
   for (const r of pos) { const n = Math.round(r.tot / phi); if (n) for (const j of r.idx) full.add(j * r.side + (r.side < 0 ? -1 : 0)); for (let q = 0; q < n; q++) { const t = shoot(r, (q + 0.5) / n * r.tot, 1); if (t.hit >= 0) land.push(t); } }
   for (const r of neg) {
     const at = new Map(r.idx.map((j, i) => [j, i])), got = [];
@@ -440,9 +452,9 @@ function fieldLines(S, N, o) {
   }
   S.qs.forEach((q, i) => {
     const n = Math.round(-q.val * TAU / phi), got = land.filter(t => t.hit === -2 && t.iq === i).map(t => (t.ang + TAU) % TAU).sort((a, b) => a - b); let miss = n - got.length; if (miss <= 0) return;
-    if (!got.length) { const a = axis(i); for (let k = 0; k < n; k++) shootQ(i, a + (k + 0.5) / n * TAU, -1); return; }
+    if (!got.length) { ring(i, n, -1); return; }
     const gaps = got.map((a, k) => [a, k + 1 < got.length ? got[k + 1] - a : got[0] + TAU - a]).sort((x, y) => y[1] - x[1]);
-    for (const [s, g] of gaps) { const m = Math.min(miss, Math.round(g / TAU * n) - 1); if (m <= 0) break; for (let k = 1; k <= m; k++) shootQ(i, s + g * k / (m + 1), -1); miss -= m; }
+    for (const [s, g] of gaps) { const m = Math.min(miss, Math.round(g / TAU * n) - 1); if (m <= 0) break; for (let k = 1; k <= m; k++) shootQ(i, s + g * k / (m + 1), g / (m + 1)); miss -= m; }
   });
   return { lines, phi };
 }
